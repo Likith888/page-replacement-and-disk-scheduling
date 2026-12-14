@@ -2,6 +2,8 @@
 
 An interactive, single-page web application built with **Python**, **Flask**, **HTML/CSS/JavaScript**, and **Chart.js** to simulate, visualize, and compare classic Operating System **Memory Management (Page Replacement)** and **Disk I/O Scheduling** algorithms.
 
+The simulator can also run entirely in the browser on **GitHub Pages**. Its browser-side algorithms require no Flask server or API calls; the Flask API remains available for local use.
+
 ---
 
 ## Features
@@ -57,9 +59,13 @@ An interactive, single-page web application built with **Python**, **Flask**, **
 │   ├── css/
 │   │   └── styles.css              # Light/dark themes, animations, cards & tables
 │   └── js/
-│       ├── app.js                  # UI logic, API calls & Chart.js rendering
+│       ├── app.js                  # UI logic and Chart.js rendering
+│       ├── simulator.js            # Browser-side algorithms for GitHub Pages
 │       └── vendor/
 │           └── chart.umd.min.js    # Bundled Chart.js v4.4.7
+├── .github/
+│   └── workflows/
+│       └── pages.yml               # Builds and deploys the static GitHub Pages site
 └── tests/
     ├── __init__.py
     ├── test_page_replacement.py    # Textbook, Belady & edge-case tests
@@ -96,6 +102,16 @@ An interactive, single-page web application built with **Python**, **Flask**, **
    ```text
    http://127.0.0.1:5000
    ```
+
+---
+
+## Publish with GitHub Pages
+
+The GitHub Actions workflow builds the static site from `templates/index.html` and `static/` whenever changes are pushed to `main`. In the repository's **Settings → Pages**, set the build and deployment source to **GitHub Actions** if it is not already selected. After the workflow succeeds, the site is available at:
+
+`https://Likith888.github.io/page-replacement-and-disk-scheduling/`
+
+The Pages build runs simulations in the browser and does not host the Flask server or its REST API.
 
 ---
 

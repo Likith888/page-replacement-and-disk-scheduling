@@ -66,19 +66,6 @@
     $("alert-container").innerHTML = "";
   }
 
-  async function apiPost(url, payload) {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error || `Request failed with status ${response.status}`);
-    }
-    return data;
-  }
-
   function getChartColors() {
     const isDark = state.theme === "dark";
     return {
@@ -137,10 +124,7 @@
     const numFrames = Number($("page-frames-input").value);
 
     try {
-      const data = await apiPost("/api/page-replacement/simulate", {
-        reference_string: referenceString,
-        num_frames: numFrames,
-      });
+      const data = window.OSSimulator.comparePageAlgorithms(referenceString, numFrames);
       state.pageData = data;
       renderPageResults(data);
     } catch (err) {
@@ -406,12 +390,12 @@
     const direction = $("disk-direction-select").value;
 
     try {
-      const data = await apiPost("/api/disk-scheduling/simulate", {
-        request_queue: requestQueue,
-        initial_head: initialHead,
-        max_cylinder: maxCylinder,
-        direction,
-      });
+      const data = window.OSSimulator.compareDiskAlgorithms(
+        requestQueue,
+        initialHead,
+        maxCylinder,
+        direction
+      );
       state.diskData = data;
       renderDiskResults(data);
     } catch (err) {
@@ -691,7 +675,7 @@
       e.preventDefault();
       clearAlert();
       try {
-        const res = await apiPost("/api/page-replacement/generate", {
+        const res = window.OSSimulator.generatePageReference({
           seed: $("page-gen-seed").value.trim() || null,
           length: Number($("page-gen-length").value),
           page_range: Number($("page-gen-range").value),
@@ -746,7 +730,7 @@
       e.preventDefault();
       clearAlert();
       try {
-        const res = await apiPost("/api/disk-scheduling/generate", {
+        const res = window.OSSimulator.generateDiskQueue({
           seed: $("disk-gen-seed").value.trim() || null,
           length: Number($("disk-gen-length").value),
           max_cylinder: Number($("disk-gen-max-cyl").value),
