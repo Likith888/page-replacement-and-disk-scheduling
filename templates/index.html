@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OS Page Replacement &amp; Disk Scheduling Simulator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+  <script src="{{ url_for('static', filename='js/vendor/chart.umd.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation / Header -->
+    <header class="top-header">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="6" rx="1.5" />
+              <rect x="3" y="14" width="18" height="6" rx="1.5" />
+              <circle cx="7" cy="7" r="1" fill="currentColor" />
+              <circle cx="7" cy="17" r="1" fill="currentColor" />
+              <path d="M12 7h5M12 17h5" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">Operating System Simulator</h1>
+            <p class="brand-subtitle">Page Replacement &amp; Disk Scheduling Performance Lab</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <nav class="tab-nav" role="tablist" aria-label="Simulator Sections">
+            <button
+              type="button"
+              id="tab-btn-page"
+              class="tab-btn active"
+              role="tab"
+              aria-selected="true"
+              aria-controls="panel-page"
+              data-tab="page"
+            >
+              <span class="tab-dot"></span>
+              Page Replacement
+            </button>
+            <button
+              type="button"
+              id="tab-btn-disk"
+              class="tab-btn"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-disk"
+              data-tab="disk"
+            >
+              <span class="tab-dot"></span>
+              Disk Scheduling
+            </button>
+          </nav>
+
+          <button
+            type="button"
+            id="theme-toggle"
+            class="theme-toggle"
+            aria-label="Toggle light and dark theme"
+            title="Switch Light / Dark Mode"
+          >
+            <span id="theme-icon" aria-hidden="true">🌙</span>
+            <span id="theme-label">Dark Mode</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Toast / Error Alert Banner -->
+    <div id="alert-container" class="alert-container" aria-live="polite"></div>
+
+    <main class="main-content">
+      <!-- ==================== TAB 1: PAGE REPLACEMENT ==================== -->
+      <section
+        id="panel-page"
+        class="tab-panel active"
+        role="tabpanel"
+        aria-labelledby="tab-btn-page"
+      >
+        <!-- Input & Generator Controls -->
+        <div class="panel-grid-controls">
+          <section class="card control-card">
+            <div class="card-header">
+              <div>
+                <h2>Page Reference Configuration</h2>
+                <p class="muted">Enter a custom reference string or load a textbook / Belady demo.</p>
+              </div>
+              <div class="btn-group">
+                <button type="button" id="btn-page-textbook" class="btn btn-chip">
+                  Textbook Example
+                </button>
+                <button type="button" id="btn-page-belady" class="btn btn-chip btn-chip-accent">
+                  Belady's Anomaly Demo
+                </button>
+                <button type="button" id="btn-page-reset" class="btn btn-ghost">
+                  Reset
+                </button>
+              </div>
+            </div>
+
+            <form id="page-sim-form" class="form-stack">
+              <div class="form-row">
+                <div class="form-group flex-grow">
+                  <label for="page-ref-input">
+                    Reference String <span class="hint">(space or comma separated integers ≥ 0)</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="page-ref-input"
+                    value="7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1"
+                    placeholder="e.g. 7 0 1 2 0 3 0 4 2 3"
+                    required
+                  />
+                </div>
+                <div class="form-group frame-input-group">
+                  <label for="page-frames-input">Memory Frames (1–12)</label>
+                  <div class="number-stepper">
+                    <button type="button" class="stepper-btn" data-target="page-frames-input" data-delta="-1" aria-label="Decrease frames">−</button>
+                    <input type="number" id="page-frames-input" min="1" max="12" value="3" required />
+                    <button type="button" class="stepper-btn" data-target="page-frames-input" data-delta="1" aria-label="Increase frames">+</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" id="btn-run-page" class="btn btn-primary">
+                  Run Page Replacement Simulation
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- Random Workload Generator -->
+          <section class="card generator-card">
+            <div class="card-header">
+              <div>
+                <h2>Random Workload Generator</h2>
+                <p class="muted">Control locality of reference and reproducibility via seed.</p>
+              </div>
+            </div>
+            <form id="page-gen-form" class="generator-grid">
+              <div class="form-group">
+                <label for="page-gen-seed">Seed <span class="hint">(optional)</span></label>
+                <input type="number" id="page-gen-seed" placeholder="Auto" />
+              </div>
+              <div class="form-group">
+                <label for="page-gen-length">Length (1–200)</label>
+                <input type="number" id="page-gen-length" min="1" max="200" value="20" required />
+              </div>
+              <div class="form-group">
+                <label for="page-gen-range">Page Range (1–50)</label>
+                <input type="number" id="page-gen-range" min="1" max="50" value="10" required />
+              </div>
+              <div class="form-group">
+                <label for="page-gen-locality">
+                  Locality: <strong id="locality-value">70%</strong>
+                </label>
+                <input type="range" id="page-gen-locality" min="0" max="100" value="70" />
+              </div>
+              <div class="generator-action">
+                <button type="submit" id="btn-gen-page" class="btn btn-secondary full-width">
+                  Generate &amp; Simulate
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+
+        <!-- Performance Summary & Belady Alert -->
+        <div id="page-summary-banner" class="summary-banner hidden">
+          <div class="summary-icon" aria-hidden="true">⚡</div>
+          <div class="summary-body">
+            <h3 id="page-summary-headline">Simulation Summary</h3>
+            <p id="page-summary-text"></p>
+          </div>
+        </div>
+
+        <div id="belady-alert-box" class="belady-banner hidden">
+          <div class="belady-icon" aria-hidden="true">📈</div>
+          <div class="belady-body">
+            <h4>Belady's Anomaly Detected in FIFO!</h4>
+            <p id="belady-alert-text"></p>
+          </div>
+          <button type="button" id="btn-toggle-belady-frames" class="btn btn-chip hidden">
+            Switch to 3 Frames
+          </button>
+        </div>
+
+        <!-- Algorithm Metric Cards -->
+        <section class="algo-cards-grid" aria-label="Page Replacement Metrics">
+          <article class="card algo-card algo-fifo" id="card-fifo">
+            <div class="algo-card-top">
+              <div>
+                <span class="algo-badge badge-fifo">FIFO</span>
+                <h3>First-In First-Out</h3>
+              </div>
+              <span class="winner-pill hidden" id="winner-fifo">Best</span>
+            </div>
+            <div class="metrics-grid">
+              <div class="metric-item">
+                <span class="metric-label">Page Faults</span>
+                <strong class="metric-value fault-text" id="fifo-faults">—</strong>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Page Hits</span>
+                <strong class="metric-value hit-text" id="fifo-hits">—</strong>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Fault Ratio</span>
+                <strong class="metric-value" id="fifo-fault-ratio">—</strong>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Hit Ratio</span>
+                <strong class="metric-value" id="fifo-hit-ratio">—</strong>
+              </div>
+            </div>
+          </article>
+
+          <article class="card algo-card algo-lru" id="card-lru">
+            <div class="algo-card-top">
+              <div>
+                <span class="algo-badge badge-lru">LRU</span>
+                <h3>Least Recently Used</h3>
+              </div>
+              <span class="winner-pill hidden" id="winner-lru">Best</span>
+            </div>
+            <div class="metrics-grid">
+              <div class="metric-item">
+                <span class="metric-label">Page Faults</span>
+                <strong class="metric-value fault-text" id="lru-faults">—</strong>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Page Hits</span>
+                <strong class="metric-value hit-text" id="lru-hits">—</strong>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Fault Ratio</span>
+                <strong class="metric-value" id="lru-fault-ratio">—</strong>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Hit Ratio</span>
+                <strong class="metric-value" id="lru-hit-ratio">—</strong>
+              </div>
+            </div>
+          </article>
+
+          <article class="card algo-card algo-optimal" id="card-optimal">
+            <div class="algo-card-top">
+              <div>
+                <span class="algo-badge badge-optimal">OPT</span>
+                <h3>Optimal Replacement</h3>
+              </div>
+              <span class="winner-pill hidden" id="winner-optimal">Best</span>
+            </div>
+            <div class="metrics-grid">
+              <div class="metric-item">
+                <span class="metric-label">Page Faults</span>
+                <strong class="metric-value fault-text" id="optimal-faults">—</strong>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Page Hits</span>
+                <strong class="metric-value hit-text" id="optimal-hits">—</strong>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Fault Ratio</span>
+                <strong class="metric-value" id="optimal-fault-ratio">—</strong>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Hit Ratio</span>
+                <strong class="metric-value" id="optimal-hit-ratio">—</strong>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Charts Row -->
+        <section class="charts-grid">
+          <div class="card chart-card">
+            <div class="card-header">
+              <div>
+                <h3>Page Faults vs. Hits Comparison</h3>
+                <p class="muted">Lower page faults indicate better frame utilization.</p>
+              </div>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="page-bar-chart"></canvas>
+            </div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="card-header">
+              <div>
+                <h3>Frame Sensitivity Analysis (1–8 Frames)</h3>
+                <p class="muted">Detects Belady's anomaly when FIFO faults rise with more frames.</p>
+              </div>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="page-sweep-chart"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- Step-by-Step Execution Trace -->
+        <section class="card trace-card">
+          <div class="card-header trace-header">
+            <div>
+              <h3>Step-by-Step Memory Frame Execution</h3>
+              <p class="muted">Inspect memory frame contents, hits, faults, and evicted pages at every reference.</p>
+            </div>
+            <div class="trace-controls">
+              <div class="pill-switch" role="group" aria-label="Select page replacement trace">
+                <button type="button" class="pill-btn active" data-page-trace="FIFO">FIFO</button>
+                <button type="button" class="pill-btn" data-page-trace="LRU">LRU</button>
+                <button type="button" class="pill-btn" data-page-trace="Optimal">Optimal</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="legend-bar">
+            <span class="legend-item"><span class="swatch swatch-hit"></span>Page Hit</span>
+            <span class="legend-item"><span class="swatch swatch-fault"></span>Page Fault (Loaded into Empty Frame)</span>
+            <span class="legend-item"><span class="swatch swatch-replaced"></span>Page Fault (Replaced Evicted Page)</span>
+          </div>
+
+          <div class="table-scroll">
+            <table class="data-table" id="page-trace-table">
+              <thead>
+                <tr id="page-trace-head"></tr>
+              </thead>
+              <tbody id="page-trace-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- ==================== TAB 2: DISK SCHEDULING ==================== -->
+      <section
+        id="panel-disk"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-btn-disk"
+        hidden
+      >
+        <div class="panel-grid-controls">
+          <section class="card control-card">
+            <div class="card-header">
+              <div>
+                <h2>Disk I/O Queue Configuration</h2>
+                <p class="muted">Configure cylinder requests, starting head track, and SCAN direction.</p>
+              </div>
+              <div class="btn-group">
+                <button type="button" id="btn-disk-textbook" class="btn btn-chip">
+                  Textbook Example
+                </button>
+                <button type="button" id="btn-disk-reset" class="btn btn-ghost">
+                  Reset
+                </button>
+              </div>
+            </div>
+
+            <form id="disk-sim-form" class="form-stack">
+              <div class="form-group">
+                <label for="disk-queue-input">
+                  Disk Request Queue <span class="hint">(space or comma separated track numbers)</span>
+                </label>
+                <input
+                  type="text"
+                  id="disk-queue-input"
+                  value="98 183 37 122 14 124 65 67"
+                  placeholder="e.g. 98 183 37 122 14 124 65 67"
+                  required
+                />
+              </div>
+
+              <div class="form-row three-col">
+                <div class="form-group">
+                  <label for="disk-head-input">Initial Head Position</label>
+                  <input type="number" id="disk-head-input" min="0" max="9999" value="53" required />
+                </div>
+                <div class="form-group">
+                  <label for="disk-max-cyl-input">Max Cylinder (0–Max)</label>
+                  <input type="number" id="disk-max-cyl-input" min="10" max="9999" value="199" required />
+                </div>
+                <div class="form-group">
+                  <label for="disk-direction-select">SCAN Initial Direction</label>
+                  <select id="disk-direction-select">
+                    <option value="up" selected>Upward (Toward Max Cylinder)</option>
+                    <option value="down">Downward (Toward Cylinder 0)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" id="btn-run-disk" class="btn btn-primary">
+                  Run Disk Scheduling Simulation
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- Disk Random Generator -->
+          <section class="card generator-card">
+            <div class="card-header">
+              <div>
+                <h2>Random Disk Queue Generator</h2>
+                <p class="muted">Generate uniform cylinder requests within 0 to Max Cylinder.</p>
+              </div>
+            </div>
+            <form id="disk-gen-form" class="generator-grid">
+              <div class="form-group">
+                <label for="disk-gen-seed">Seed <span class="hint">(optional)</span></label>
+                <input type="number" id="disk-gen-seed" placeholder="Auto" />
+              </div>
+              <div class="form-group">
+                <label for="disk-gen-length">Queue Length (1–100)</label>
+                <input type="number" id="disk-gen-length" min="1" max="100" value="10" required />
+              </div>
+              <div class="form-group">
+                <label for="disk-gen-max-cyl">Max Cylinder (10–9999)</label>
+                <input type="number" id="disk-gen-max-cyl" min="10" max="9999" value="199" required />
+              </div>
+              <div class="form-group">
+                <label for="disk-gen-head">Head Override <span class="hint">(optional)</span></label>
+                <input type="number" id="disk-gen-head" min="0" placeholder="Random" />
+              </div>
+              <div class="generator-action">
+                <button type="submit" id="btn-gen-disk" class="btn btn-secondary full-width">
+                  Generate &amp; Simulate
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+
+        <!-- Disk Performance Summary -->
+        <div id="disk-summary-banner" class="summary-banner hidden">
+          <div class="summary-icon" aria-hidden="true">💿</div>
+          <div class="summary-body">
+            <h3 id="disk-summary-headline">Disk Scheduling Summary</h3>
+            <p id="disk-summary-text"></p>
+          </div>
+        </div>
+
+        <!-- Disk Algorithm Cards -->
+        <section class="algo-cards-grid" aria-label="Disk Scheduling Metrics">
+          <article class="card algo-card algo-fcfs" id="card-fcfs">
+            <div class="algo-card-top">
+              <div>
+                <span class="algo-badge badge-fifo">FCFS</span>
+                <h3>First-Come First-Served</h3>
+              </div>
+              <span class="winner-pill hidden" id="winner-fcfs">Lowest Seek</span>
+            </div>
+            <div class="metrics-grid two-col">
+              <div class="metric-item">
+                <span class="metric-label">Total Seek Distance</span>
+                <strong class="metric-value" id="fcfs-total-seek">—</strong>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Avg Seek Distance</span>
+                <strong class="metric-value" id="fcfs-avg-seek">—</strong>
+              </div>
+            </div>
+            <div class="seq-box">
+              <span class="metric-label">Servicing Sequence</span>
+              <div class="seq-chips" id="fcfs-seq">—</div>
+            </div>
+          </article>
+
+          <article class="card algo-card algo-sstf" id="card-sstf">
+            <div class="algo-card-top">
+              <div>
+                <span class="algo-badge badge-optimal">SSTF</span>
+                <h3>Shortest Seek Time First</h3>
+              </div>
+              <span class="winner-pill hidden" id="winner-sstf">Lowest Seek</span>
+            </div>
+            <div class="metrics-grid two-col">
+              <div class="metric-item">
+                <span class="metric-label">Total Seek Distance</span>
+                <strong class="metric-value" id="sstf-total-seek">—</strong>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Avg Seek Distance</span>
+                <strong class="metric-value" id="sstf-avg-seek">—</strong>
+              </div>
+            </div>
+            <div class="seq-box">
+              <span class="metric-label">Servicing Sequence</span>
+              <div class="seq-chips" id="sstf-seq">—</div>
+            </div>
+          </article>
+
+          <article class="card algo-card algo-scan" id="card-scan">
+            <div class="algo-card-top">
+              <div>
+                <span class="algo-badge badge-lru">SCAN</span>
+                <h3>Elevator Algorithm</h3>
+              </div>
+              <span class="winner-pill hidden" id="winner-scan">Lowest Seek</span>
+            </div>
+            <div class="metrics-grid two-col">
+              <div class="metric-item">
+                <span class="metric-label">Total Seek Distance</span>
+                <strong class="metric-value" id="scan-total-seek">—</strong>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Avg Seek Distance</span>
+                <strong class="metric-value" id="scan-avg-seek">—</strong>
+              </div>
+            </div>
+            <div class="seq-box">
+              <span class="metric-label">Servicing Sequence</span>
+              <div class="seq-chips" id="scan-seq">—</div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Disk Charts -->
+        <section class="charts-grid disk-charts-grid">
+          <div class="card chart-card">
+            <div class="card-header">
+              <div>
+                <h3>Disk Head Movement Trajectory</h3>
+                <p class="muted">Cylinder position across steps (top-to-bottom progression).</p>
+              </div>
+              <div class="pill-switch" role="group" aria-label="Select disk chart series">
+                <button type="button" class="pill-btn active" data-disk-chart="ALL">Compare All</button>
+                <button type="button" class="pill-btn" data-disk-chart="FCFS">FCFS</button>
+                <button type="button" class="pill-btn" data-disk-chart="SSTF">SSTF</button>
+                <button type="button" class="pill-btn" data-disk-chart="SCAN">SCAN</button>
+              </div>
+            </div>
+            <div class="chart-wrapper tall-chart">
+              <canvas id="disk-movement-chart"></canvas>
+            </div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="card-header">
+              <div>
+                <h3>Total Seek Distance Comparison</h3>
+                <p class="muted">Optimal winner highlighted with lowest cumulative head travel.</p>
+              </div>
+            </div>
+            <div class="chart-wrapper tall-chart">
+              <canvas id="disk-compare-chart"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- Disk Step-by-Step Table -->
+        <section class="card trace-card">
+          <div class="card-header trace-header">
+            <div>
+              <h3>Step-by-Step Head Movement Table</h3>
+              <p class="muted">Current track, next track, absolute seek distance, and cumulative seek total.</p>
+            </div>
+            <div class="pill-switch" role="group" aria-label="Select disk step table">
+              <button type="button" class="pill-btn active" data-disk-table="FCFS">FCFS</button>
+              <button type="button" class="pill-btn" data-disk-table="SSTF">SSTF</button>
+              <button type="button" class="pill-btn" data-disk-table="SCAN">SCAN</button>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="data-table" id="disk-trace-table">
+              <thead>
+                <tr>
+                  <th>Step</th>
+                  <th>Current Position</th>
+                  <th>Next Position</th>
+                  <th>Movement Distance |Δ|</th>
+                  <th>Cumulative Seek Distance</th>
+                </tr>
+              </thead>
+              <tbody id="disk-trace-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>Operating System Page Replacement &amp; Disk Scheduling Simulator &bull; Python + Flask + Chart.js</p>
+    </footer>
+  </div>
+</body>
+</html>
