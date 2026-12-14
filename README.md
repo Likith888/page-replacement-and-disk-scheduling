@@ -65,7 +65,7 @@ The simulator can also run entirely in the browser on **GitHub Pages**. Its brow
 │           └── chart.umd.min.js    # Bundled Chart.js v4.4.7
 ├── .github/
 │   └── workflows/
-│       └── pages.yml               # Builds and deploys the static GitHub Pages site
+│       └── static.yml              # Builds and deploys the static GitHub Pages site
 └── tests/
     ├── __init__.py
     ├── test_page_replacement.py    # Textbook, Belady & edge-case tests
